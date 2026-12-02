@@ -2,6 +2,17 @@
 
 从 Gaia DR3 数据库下载恒星数据并进行处理、抽稀、历元转换的 Python 工具集。
 
+## 更新记录
+
+- **2026-12-03**（v1.0.261203-1）
+  - 新增 `gaia_g14_toJ2000.py`：从 `gaia_dr3_fill0.csv` 筛 G≤14 全量（未抽稀），
+    完整归算（距离+自行+视向速度）J2016.0 → J2000.0，输出 `gaia_dr3_14.csv`（16,844,156 颗）。
+  - 新增 `remove_close_pairs.py`：剔除角距小于阈值的密近星对（**双方都删**），
+    cKDTree 全天搜索；支持命令行参数 `输入csv 输出csv 阈值角秒`。
+    产出 `gaia_dr3_14_bt18.csv`（18"，剩 15,361,668 颗）与 `gaia_dr3_10_200.csv`
+    （`gaia_dr3_10.csv` 先归算 J2000 再剔 200"，剩 403,514 颗）。
+  - `gaia_g14_toJ2000.py` 支持命令行参数：`输入csv 输出csv [星等上限]`。
+
 ## 项目简介
 
 本项目提供了一系列脚本，用于从 Gaia Data Release 3 (DR3) 下载恒星数据，并将其处理成适合天文应用的格式。主要功能包括：
@@ -32,6 +43,8 @@
 | `merge_gaia_chunks.py` | 将多个 FITS/CSV 分块文件合并成一个文件 |
 | `readfits.py` | 将 FITS 文件转换为 CSV，支持批量合并 |
 | `fill0.py` | 将 CSV 中的 NaN 缺失值填充为 0 |
+| `gaia_g14_toJ2000.py` | 从 fill0 全量筛 G≤14，完整归算（距离+自行+视向速度）到 J2000.0，输出 `gaia_dr3_14.csv` |
+| `remove_close_pairs.py` | 剔除角距小于阈值的密近星对成员（双方删除），cKDTree 全天搜索，可传参：`输入csv 输出csv 阈值角秒` |
 
 ### 历元转换
 
@@ -54,16 +67,23 @@ graph LR
 
 ## 依赖环境
 
+本机无系统级 Python，统一用 [uv](https://docs.astral.sh/uv/) 管理。无需预先 `pip install`，`uv run --no-project` 会按需自动拉取并缓存依赖；以下命令均在**项目根目录** `D:\a_star_catalog` 下执行：
+
 ```bash
-pip install requests pandas numpy astropy astropy-healpix pyvo astroquery
+uv run --no-project \
+  --with requests --with pandas --with numpy \
+  --with astropy --with astropy-healpix --with pyvo --with astroquery \
+  python/<脚本>.py
 ```
+
+主要依赖：`requests pandas numpy astropy astropy-healpix pyvo astroquery`
 
 ## 使用示例
 
 ### 1. 下载 Gaia DR3 数据
 
 ```bash
-python gaia_download.py
+uv run --no-project --with requests --with pandas python/gaia_download.py
 ```
 
 ### 2. 合并分块文件
@@ -82,13 +102,27 @@ merge_chunks(
 ### 3. HEALPix 均匀抽稀
 
 ```bash
-python gaia_catalog_reduce.py
+uv run --no-project --with pandas --with numpy --with astropy --with astropy-healpix python/gaia_catalog_reduce.py
 ```
 
 ### 4. 历元转换
 
 ```bash
-python gaia_j2016toJ2000.py
+uv run --no-project --with pandas --with numpy --with astropy --with astroquery python/gaia_j2016toJ2000.py
+```
+
+### 5. G≤14 全量归算 J2000（未抽稀）
+
+```bash
+uv run --no-project --with pandas --with numpy --with astropy python/gaia_g14_toJ2000.py
+```
+
+### 6. 剔除密近星对
+
+```bash
+# 输入 输出 阈值角秒（去掉角距 < 18" 的星对成员，双方都删）
+uv run --no-project --with pandas --with numpy --with scipy \
+  python/remove_close_pairs.py D:/a_star_catalog/gaia_dr3_14.csv D:/a_star_catalog/gaia_dr3_14_bt18.csv 18
 ```
 
 ## 配置参数
