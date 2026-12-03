@@ -4,6 +4,13 @@
 
 ## 更新记录
 
+- **2026-12-03**（v1.0.261203-5）
+  - **代码整理**：`python/` 只保留现行工具。
+    - 弃用历元转换脚本移至 `../python_bak/` 留档：`gaia_g14_toJ2000.py`、`gaia_j2016toJ2000.py`、
+      `gaia_j2016.py`；`gaia_toJ2000.py` 与 `getAllWise-gemini.py`（python_bak 已有 md5 相同副本）直接删除。
+    - 删除一次性杂项 `t1.py` / `t2.py`（指向旧路径 `D:\star_2024-1017` 的一次性检查/填 0 脚本）。
+    - `历元问题.txt`（历元方法研究笔记）移至 `../testdata/`；目录快照 `python.7z` 移至 `../python_bak/`。
+    - `gaia_uniform_downsample.py` 原误列在"历元转换"表，实为通用降采样工具，挪回数据处理表。
 - **2026-12-03**（v1.0.261203-4）
   - **流程变更：不再做历元转换，历元保持 Gaia DR3 原始 J2016.0**；J2000 归算产物已全部删除。
   - 新增 `gaia_fill0_mag_thin.py`：fill0 → 星等筛选 → 剔密近星对（双方删）→ 校验
@@ -57,19 +64,14 @@
 | `fill0.py` | 将 CSV 中的 NaN 缺失值填充为 0 |
 | `gaia_fill0_mag_thin.py` | **当前主流程**：fill0 → 星等筛选 → 剔密近星对 → 校验 → 输出 csv（不做历元转换），供 cat2bin 转 bin；参数：`星等上限 阈值角秒 输出csv [输入csv]` |
 | `remove_close_pairs.py` | 剔除角距小于阈值的密近星对成员（双方删除），cKDTree 全天搜索，可传参：`输入csv 输出csv 阈值角秒` |
-| `gaia_g14_toJ2000.py` | ⚠️ 已弃用（历元转换 J2000，2026-12-03 起流程不再做历元转换），仅留档 |
+| `gaia_uniform_downsample.py` | 均匀降采样（通用工具，与历元无关） |
 
-### 历元转换（⚠️ 已弃用，仅留档）
+### 历元转换（⚠️ 已弃用，脚本已移至 `../python_bak/`）
 
 > 2026-12-03 起流程**不做历元转换**，历元全程保持 Gaia DR3 原始 J2016.0；
-> cat2bin 转 bin 时不加 `--j2000`。以下脚本仅作历史参考，勿用于生产。
-
-| 文件 | 功能 |
-|------|------|
-| `gaia_j2016toJ2000.py` | 将 Gaia J2016.0 历元坐标自行运动到 J2000.0 历元 |
-| `gaia_toJ2000.py` | 简化版历元转换 |
-| `gaia_j2016.py` | J2016 历元相关处理 |
-| `gaia_uniform_downsample.py` | 均匀降采样 |
+> cat2bin 转 bin 时不加 `--j2000`。原历元转换脚本
+> （`gaia_g14_toJ2000.py`、`gaia_j2016toJ2000.py`、`gaia_toJ2000.py`、`gaia_j2016.py`）
+> 已移至 `../python_bak/` 留档，勿用于生产。
 
 ## 数据处理流程
 
@@ -78,7 +80,8 @@ graph LR
     A[下载 Gaia DR3] --> B[合并分块文件]
     B --> C[HEALPix 均匀抽稀]
     C --> D[填充缺失值]
-    D --> E[历元转换到 J2000]
+    D --> E[星等筛选 + 剔密近星对 gaia_fill0_mag_thin.py]
+    E --> F[cat2bin 转 bin 历元保持 J2016.0]
 ```
 
 ## 依赖环境
@@ -121,24 +124,28 @@ merge_chunks(
 uv run --no-project --with pandas --with numpy --with astropy --with astropy-healpix python/gaia_catalog_reduce.py
 ```
 
-### 4. 历元转换
+### 4. 星等筛选 + 剔密近星对（当前主流程，不做历元转换）
 
 ```bash
-uv run --no-project --with pandas --with numpy --with astropy --with astroquery python/gaia_j2016toJ2000.py
+# 星等上限 密近对阈值角秒 输出csv [输入csv，默认 gaia_dr3_fill0.csv]
+uv run --no-project --with pandas --with numpy --with scipy \
+  python/gaia_fill0_mag_thin.py 14 18 nav14_bt18.csv
 ```
 
-### 5. G≤14 全量归算 J2000（未抽稀）
+### 5. 一键转 bin（推荐）
 
-```bash
-uv run --no-project --with pandas --with numpy --with astropy python/gaia_g14_toJ2000.py
+双击根目录 `fill0_to_bin.bat`（按提示输入星等/阈值/bin 名），或命令行：
+
+```bat
+fill0_to_bin.bat 14 18 nav14_bt18.bin
 ```
 
-### 6. 剔除密近星对
+### 6. 单独剔除密近星对
 
 ```bash
 # 输入 输出 阈值角秒（去掉角距 < 18" 的星对成员，双方都删）
 uv run --no-project --with pandas --with numpy --with scipy \
-  python/remove_close_pairs.py D:/a_star_catalog/gaia_dr3_14.csv D:/a_star_catalog/gaia_dr3_14_bt18.csv 18
+  python/remove_close_pairs.py 输入.csv 输出.csv 18
 ```
 
 ## 配置参数
